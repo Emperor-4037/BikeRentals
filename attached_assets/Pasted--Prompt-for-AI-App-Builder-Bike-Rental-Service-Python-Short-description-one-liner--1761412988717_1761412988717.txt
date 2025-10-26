@@ -1,0 +1,130 @@
+# Prompt for AI App Builder — **Bike Rental Service** (Python)
+
+**Short description (one-liner):**
+Build a simple, non-production bike rental web app in Python with user authentication, bike renting/docking between docking stations, and dynamic pricing based on bike type, distance, and time-of-day. Keep the implementation intentionally simple — no payments, no third-party authentication, and clear comments so a beginner can follow.
+
+---
+
+## High-level goals (what I want the builder to produce)
+
+1. A Python backend (Flask or FastAPI) with a minimal frontend (HTML+JS or basic React) that demonstrates the full flow.
+2. Simple authentication (email + password). Sessions or minimal JWT are fine — **not production hardened**.
+3. Docking stations as graph nodes placed in a city; bikes belong to stations. User can rent a bike from one station and return it to another.
+4. Dynamic pricing: price depends on
+
+   * Bike type (electric vs normal),
+   * Distance between source and destination (shortest path on the docking-station graph using Dijkstra),
+   * Time (peak hours multiplier),
+   * A simple base/time/distance formula — implemented in backend and explained.
+5. Use a graph structure and Dijkstra to compute distances; mention (and optionally implement) a Fenwick tree (binary indexed tree) to help with simple load-balancing queries (e.g., prefix sums over station loads) if helpful.
+6. No payment integration — show a stubbed "confirm and complete rental" step.
+7. Include README with run instructions and minimal tests for main flows.
+
+---
+
+## Recommended tech stack (simple choices)
+
+* **Backend:** FastAPI (preferred) or Flask (acceptable). FastAPI gives auto docs.
+* **Database:** SQLite for simplicity (or PostgreSQL if deploying). Use SQLAlchemy/ORM for models.
+* **Frontend:** Minimal — either server-rendered Jinja templates or a tiny React app (Replit/Windsurf generators often provide templates).
+* **Deployment/Dev:** Replit or Railway for quick demo. Keep code runnable with `uvicorn main:app --reload`.
+
+---
+
+## Data models (keep small and clear)
+
+* **User**: id, name, email, password_hash, created_at
+* **Station**: id, name, latitude, longitude, capacity
+* **Bike**: id, type (`electric` or `normal`), status (`available`, `rented`, `maintenance`), station_id (nullable if in-transit)
+* **Rental**: id, user_id, bike_id, start_station_id, end_station_id (nullable until returned), start_time, end_time, distance_km, price
+* **Edge** (graph): station_a_id, station_b_id, distance_km, travel_time_minutes
+
+---
+
+## API endpoints (minimal list)
+
+* `POST /api/register` — register new user
+* `POST /api/login` — login -> session/JWT
+* `GET /api/stations` — list stations and available counts
+* `GET /api/stations/{id}` — station details + bikes
+* `POST /api/rent` — body: `{user_id, station_id, bike_type}` -> reserve & mark bike rented; return rental id and estimated price
+* `POST /api/return` — body: `{rental_id, end_station_id}` -> compute distance, price, end rental
+* `GET /api/me/rentals` — list user rentals
+* `GET /api/price-estimate` — query pricing for `start_station`, `end_station`, `bike_type` without creating rental
+
+---
+
+## Algorithms & how to use them (clear simple directions)
+
+**Dijkstra (shortest path / distance):**
+
+* Treat docking stations as nodes, edges hold `distance_km`.
+* For a rent or price-estimate request, compute shortest path distance between start and end station using Dijkstra; use that distance in the pricing formula.
+* Pseudocode reminder: run standard Dijkstra on the graph of stations.
+
+**Fenwick tree (optional, for load balancing / quick station aggregates):**
+
+* Use a Fenwick tree (binary indexed tree) on an indexed list of stations only if you want to quickly compute prefix sums of available bikes or load across an ordered list of stations (e.g., by ID or by zone index).
+* Example use-case: if stations are ordered by zone or grid and you need to find the first zone with available bikes, Fenwick helps query cumulative counts in `O(log n)` and update counts when a bike departs/arrives. Keep implementation as a small utility module and include tests.
+* Note: Fenwick is optional — include it only if the generated app needs fast prefix queries.
+
+---
+
+## Pricing formula (simple, transparent)
+
+* `base_price = 5` (currency units) — flat base per rental (example)
+* `distance_cost = distance_km * per_km_rate` where `per_km_rate = 2` for normal, `per_km_rate = 3.5` for electric
+* `time_multiplier = 1.25` during peak hours (e.g., 7:00–10:00, 17:00–20:00 local time), otherwise `1.0`
+
+Final price = `round((base_price + distance_cost) * time_multiplier, 2)`
+
+Include `GET /api/price-estimate` which runs Dijkstra, calculates distance, and returns price + route (list of station ids) and ETA.
+
+---
+
+## UI / User flows (simple)
+
+1. Landing page: list of stations on a list or simple map with current available bike counts.
+2. Click station -> see list of available bikes and a “Rent” button (choose `normal` or `electric`).
+3. Choose an end station (dropdown) -> show price estimate and route.
+4. Confirm rent -> create rental, mark bike `rented`, decrement station availability.
+5. On return: user selects end station, calls `/api/return` -> compute final price, mark bike available at that station.
+6. Show simple rental history in user profile.
+
+---
+
+## Acceptance criteria / deliverables for the AI builder
+
+* A runnable repo with instructions (README) and `requirements.txt`.
+* Backend endpoints implemented and tested (smoke tests).
+* Simple frontend to exercise all key flows (register/login, rent, return, view price estimate).
+* Clear comments explaining where Dijkstra is used and where Fenwick tree is used (if implemented).
+* Keep code intentionally simple and readable — add `# TODO` comments where production hardening would be needed.
+
+---
+
+## Non-goals / Constraints (very important)
+
+* **Do not** implement payment gateways.
+* **Do not** add OAuth/social logins or production-grade security: keep auth very simple.
+* Keep graph small and pre-populated with 6–12 sample stations and pre-seeded bikes so the demo works immediately.
+* Do not introduce unnecessary microservices or complex infra — single repo, single backend, single DB is preferred.
+
+---
+
+## Developer notes for the AI-builder (instructions on complexity)
+
+* Emphasize clarity over cleverness. Use small, well-documented modules: `auth.py`, `models.py`, `graph.py` (Dijkstra), `fenwick.py` (optional), `pricing.py`, `routes.py`.
+* Use consistent naming and add example curl commands in README.
+* Keep UI minimal: simple forms and a small station list / map view.
+* Provide a short `test_demo.sh` script that seeds DB and runs a couple of API calls to show a complete rent+return flow.
+
+---
+
+## Example prompt tail to paste into an AI app-builder (one paragraph)
+
+Please generate a **simple** Python web app called **"Bike Rental Service"** (FastAPI or Flask) with basic email/password authentication, a small pre-seeded set of docking stations and bikes, endpoints and a tiny frontend to rent from one docking station and return to another. Use Dijkstra to compute shortest distance between stations for price estimates, implement a straightforward pricing formula based on bike type/distance/time-of-day with peak-hour multiplier, and optionally include a Fenwick tree utility for quick station-availability prefix queries — but only if it helps keep responses efficient. No payment integration, no production-grade security — keep it intentionally simple and well-documented with a README and seed script so the demo works out of the box.
+
+---
+
+If you want, I can also generate a **platform-specific** variant (Replit, Firebase, or a Windsurf-friendly JSON) or a starter repo scaffolding. Tell me which platform to target and I will adapt this prompt to include platform-specific requirements and commands.

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}My Rentals - Bike Rental Service{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 1.5rem;">My Rentals</h1>
+
+{% if active_rentals %}
+<div class="card" style="border-left: 4px solid #27ae60;">
+    <h2>Active Rentals</h2>
+    
+    {% for rental in active_rentals %}
+        <div style="padding: 1rem; background: #f8f9fa; border-radius: 4px; margin-top: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: start;">
+                <div>
+                    <h3 style="margin-bottom: 0.5rem;">
+                        {% if rental.bike.type == 'electric' %}⚡{% else %}🚴{% endif %}
+                        {{ rental.bike.type|capitalize }} Bike #{{ rental.bike_id }}
+                    </h3>
+                    <p><strong>From:</strong> {{ rental.start_station.name }}</p>
+                    <p><strong>To:</strong> {{ rental.end_station.name if rental.end_station else 'Not returned yet' }}</p>
+                    <p><strong>Started:</strong> {{ rental.start_time.strftime('%Y-%m-%d %H:%M') }}</p>
+                    <p><strong>Distance:</strong> {{ rental.distance_km }} km</p>
+                    <p><strong>Price:</strong> ${{ rental.price }}</p>
+                    <p><strong>Payment:</strong> 
+                        {% if rental.payment_status == 'completed' %}
+                            <span style="color: #27ae60;">✓ Paid</span>
+                        {% else %}
+                            <span style="color: #e67e22;">⏳ Pending</span>
+                        {% endif %}
+                    </p>
+                </div>
+                <div>
+                    <button onclick="returnBike({{ rental.id }})" class="btn btn-success">
+                        Return Bike
+                    </button>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+{% else %}
+    <div class="card">
+        <p>You have no active rentals.</p>
+        <a href="/" class="btn" style="margin-top: 1rem;">Browse Stations</a>
+    </div>
+{% endif %}
+
+{% if completed_rentals %}
+<div class="card" style="margin-top: 2rem;">
+    <h2>Rental History</h2>
+    
+    <div style="margin-top: 1rem;">
+        {% for rental in completed_rentals %}
+            <div style="padding: 1rem; border-bottom: 1px solid #ddd;">
+                <div style="display: flex; justify-content: space-between; align-items: start;">
+                    <div style="flex: 1;">
+                        <h4 style="margin-bottom: 0.5rem;">
+                            {% if rental.bike.type == 'electric' %}⚡{% else %}🚴{% endif %}
+                            {{ rental.bike.type|capitalize }} Bike #{{ rental.bike_id }}
+                        </h4>
+                        <p style="font-size: 0.9rem; color: #7f8c8d;">
+                            {{ rental.start_station.name }} → {{ rental.end_station.name if rental.end_station else 'Unknown' }}
+                        </p>
+                        <p style="font-size: 0.9rem; color: #7f8c8d;">
+                            {{ rental.start_time.strftime('%Y-%m-%d %H:%M') }} - {{ rental.end_time.strftime('%H:%M') if rental.end_time else 'N/A' }}
+                        </p>
+                    </div>
+                    <div style="text-align: right;">
+                        <p style="font-size: 0.9rem;">{{ rental.distance_km }} km</p>
+                        <p style="font-size: 1.2rem; font-weight: bold; color: #27ae60;">
+                            ${{ rental.price }}
+                        </p>
+                        <p style="font-size: 0.85rem; margin-top: 0.3rem;">
+                            {% if rental.payment_status == 'completed' %}
+                                <span style="color: #27ae60;">✓ Paid</span>
+                            {% else %}
+                                <span style="color: #e67e22;">⏳ Pending</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<script>
+function returnBike(rentalId) {
+    if (!confirm('Are you sure you want to return this bike?')) {
+        return;
+    }
+    
+    fetch('/api/return', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            rental_id: rentalId
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            alert('Bike returned successfully!');
+            location.reload();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+}
+</script>
+{% endblock %}

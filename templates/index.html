@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Bike Rental Service{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 1.5rem;">Welcome to Bike Rental Service</h1>
+
+<div class="card">
+    <h2 style="margin-bottom: 1rem;">How It Works</h2>
+    <ol style="line-height: 2;">
+        <li>Choose a starting station below</li>
+        <li>Select an available bike (normal or electric)</li>
+        <li>Pick your destination station to see the price</li>
+        <li>Rent the bike and enjoy your ride!</li>
+        <li>Return the bike at your destination</li>
+    </ol>
+    
+    {% if not current_user.is_authenticated %}
+        <p style="margin-top: 1rem; color: #7f8c8d;">
+            <strong>Note:</strong> You need to <a href="/login">login</a> or <a href="/register">register</a> to rent bikes.
+        </p>
+    {% endif %}
+</div>
+
+<h2 style="margin: 2rem 0 1rem 0;">Available Stations</h2>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem;">
+    {% for station in stations %}
+        <div class="card">
+            <h3 style="margin-bottom: 0.5rem;">{{ station.name }}</h3>
+            <p style="color: #7f8c8d; margin-bottom: 1rem;">
+                Capacity: {{ station.capacity }} bikes
+            </p>
+            
+            <div style="margin-bottom: 1rem;">
+                <p><strong>Available Bikes:</strong></p>
+                <p style="color: #27ae60;">
+                    Normal: {{ station.available_bikes_count('normal') }}
+                </p>
+                <p style="color: #3498db;">
+                    Electric: {{ station.available_bikes_count('electric') }}
+                </p>
+            </div>
+            
+            <a href="/station/{{ station.id }}" class="btn" style="width: 100%; text-align: center;">
+                View Station
+            </a>
+        </div>
+    {% endfor %}
+</div>
+
+<div class="card" style="margin-top: 2rem; background: #ecf0f1;">
+    <h3>Pricing Information</h3>
+    <p style="margin-top: 1rem;">Our dynamic pricing is based on:</p>
+    <ul style="margin: 1rem 0; padding-left: 2rem;">
+        <li>Base price: $5.00 per rental</li>
+        <li>Distance cost: $2.00/km for normal bikes, $3.50/km for electric bikes</li>
+        <li>Peak hours (7-10 AM, 5-8 PM): 25% surcharge</li>
+        <li>Off-peak hours: standard pricing</li>
+    </ul>
+    <p><em>Final price = (Base + Distance Cost) × Time Multiplier</em></p>
+</div>
+{% endblock %}

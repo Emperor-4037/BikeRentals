@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+
+{% block title %}SF Bike Map - Bike Rental Service{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 1.5rem;">San Francisco Bike Network Map</h1>
+
+<div class="card">
+    <h2>Live Station Map</h2>
+    <p>Interactive map showing all bike stations across San Francisco with real-time availability and bike tracking.</p>
+</div>
+
+<div class="card">
+    <div id="map" style="height: 600px; width: 100%; border-radius: 8px; overflow: hidden;"></div>
+    
+    <div style="margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div style="display: flex; gap: 1.5rem; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div style="width: 16px; height: 16px; background: #27ae60; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                    <span>High Availability (10+ bikes)</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div style="width: 16px; height: 16px; background: #f39c12; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                    <span>Medium Availability (5-9 bikes)</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div style="width: 16px; height: 16px; background: #e74c3c; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.2);"></div>
+                    <span>Low Availability (0-4 bikes)</span>
+                </div>
+            </div>
+            <button id="toggleTracking" disabled style="padding: 0.5rem 1.5rem; background: #95a5a6; color: white; border: none; border-radius: 4px; cursor: not-allowed; font-weight: bold; opacity: 0.6;">
+                Loading Map...
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Station Details</h2>
+    <div id="station-stats" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
+        {% for station in stations %}
+            <div class="station-card" data-station-id="{{ station.id }}" style="padding: 1rem; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; color: white; cursor: pointer; transition: transform 0.2s;">
+                <h3 style="margin: 0 0 0.75rem 0; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <span style="font-size: 1.2rem;">📍</span>
+                    {{ station.name }}
+                </h3>
+                <div style="display: flex; justify-content: space-between; margin: 0.5rem 0; padding: 0.5rem; background: rgba(255,255,255,0.1); border-radius: 4px;">
+                    <span>🚴 Normal:</span>
+                    <strong style="font-size: 1.2rem;">{{ station.normal_count }}</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin: 0.5rem 0; padding: 0.5rem; background: rgba(255,255,255,0.1); border-radius: 4px;">
+                    <span>⚡ Electric:</span>
+                    <strong style="font-size: 1.2rem;">{{ station.electric_count }}</strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin: 0.5rem 0; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.3);">
+                    <span>Total:</span>
+                    <strong style="font-size: 1.3rem;">{{ station.total_bikes }}</strong>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const stationsData = {{ stations|tojson }};
+const edgesData = {{ edges|tojson }};
+
+// Initialize map centered on San Francisco
+const map = L.map('map').setView([37.7749, -122.4194], 13);
+
+// Add OpenStreetMap tile layer
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19
+}).addTo(map);
+
+// Store markers for easy access
+const stationMarkers = {};
+const bikeMarkers = [];
+let trackingActive = false;
+
+// Function to get marker color based on bike availability
+function getMarkerColor(totalBikes) {
+    if (totalBikes >= 10) return '#27ae60';  // Green
+    if (totalBikes >= 5) return '#f39c12';   // Orange
+    return '#e74c3c';  // Red
+}
+
+// Create custom icon
+function createStationIcon(station) {
+    const total = station.normal_count + station.electric_count;
+    const color = getMarkerColor(total);
+    
+    return L.divIcon({
+        className: 'custom-station-marker',
+        html: `
+            <div style="
+                background: ${color};
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                border: 3px solid white;
+                box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: white;
+                font-weight: bold;
+                font-size: 14px;
+            ">${total}</div>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+    });
+}
+
+// Add station markers
+stationsData.forEach(station => {
+    // We need to get the actual lat/lon from the backend
+    // For now, we'll fetch this via the API
+});
+
+// Fetch full station data with coordinates
+fetch('/api/stations')
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Failed to load station data');
+        }
+        return response.json();
+    })
+    .then(data => {
+        data.stations.forEach(station => {
+            const totalBikes = station.available_normal + station.available_electric;
+            
+            // Create marker
+            const marker = L.marker([station.latitude, station.longitude], {
+                icon: createStationIcon({
+                    normal_count: station.available_normal,
+                    electric_count: station.available_electric
+                })
+            }).addTo(map);
+            
+            // Create popup content
+            marker.bindPopup(`
+                <div style="min-width: 200px;">
+                    <h3 style="margin: 0 0 0.5rem 0; color: #2c3e50;">${station.name}</h3>
+                    <div style="margin: 0.25rem 0;">
+                        <strong>🚴 Normal bikes:</strong> ${station.available_normal}
+                    </div>
+                    <div style="margin: 0.25rem 0;">
+                        <strong>⚡ Electric bikes:</strong> ${station.available_electric}
+                    </div>
+                    <div style="margin: 0.5rem 0; padding-top: 0.5rem; border-top: 1px solid #ddd;">
+                        <strong>Total available:</strong> ${totalBikes} / ${station.capacity}
+                    </div>
+                    <button onclick="window.location.href='/station/${station.id}'" 
+                        style="margin-top: 0.5rem; width: 100%; padding: 0.5rem; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer;">
+                        View Details
+                    </button>
+                </div>
+            `);
+            
+            stationMarkers[station.id] = {
+                marker: marker,
+                lat: station.latitude,
+                lon: station.longitude
+            };
+        });
+        
+        // Draw connections between stations
+        edgesData.forEach(edge => {
+            const from = stationMarkers[edge.from];
+            const to = stationMarkers[edge.to];
+            
+            if (from && to) {
+                const polyline = L.polyline(
+                    [[from.lat, from.lon], [to.lat, to.lon]],
+                    {
+                        color: '#95a5a6',
+                        weight: 2,
+                        opacity: 0.6,
+                        dashArray: '5, 10'
+                    }
+                ).addTo(map);
+                
+                polyline.bindTooltip(`${edge.distance} km`, {
+                    permanent: false,
+                    direction: 'center',
+                    className: 'distance-label'
+                });
+            }
+        });
+        
+        // Enable bike tracking button now that stations are loaded
+        const trackingButton = document.getElementById('toggleTracking');
+        trackingButton.disabled = false;
+        trackingButton.style.background = '#3498db';
+        trackingButton.style.cursor = 'pointer';
+        trackingButton.style.opacity = '1';
+        trackingButton.textContent = 'Start Bike Tracking';
+    })
+    .catch(error => {
+        console.error('Error loading station data:', error);
+        const trackingButton = document.getElementById('toggleTracking');
+        trackingButton.textContent = 'Failed to Load Stations';
+        trackingButton.style.background = '#e74c3c';
+    });
+
+// Bike tracking simulation
+let trackingInterval = null;
+const activeBikes = [];
+
+class MovingBike {
+    constructor(fromStationId, toStationId) {
+        this.fromStation = stationMarkers[fromStationId];
+        this.toStation = stationMarkers[toStationId];
+        
+        // Guard: bail out if stations aren't loaded yet
+        if (!this.fromStation || !this.toStation) {
+            this.invalid = true;
+            return;
+        }
+        
+        this.invalid = false;
+        this.progress = 0;
+        this.speed = 0.005 + Math.random() * 0.01; // Random speed
+        
+        // Create bike marker
+        this.marker = L.marker(
+            [this.fromStation.lat, this.fromStation.lon],
+            {
+                icon: L.divIcon({
+                    className: 'bike-marker',
+                    html: `
+                        <div style="
+                            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 50%;
+                            border: 2px solid white;
+                            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            animation: pulse 2s infinite;
+                        ">🚲</div>
+                    `,
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                })
+            }
+        ).addTo(map);
+        
+        bikeMarkers.push(this.marker);
+    }
+    
+    update() {
+        if (this.invalid) return true; // Skip invalid bikes
+        
+        this.progress += this.speed;
+        
+        if (this.progress >= 1) {
+            return true; // Journey complete
+        }
+        
+        // Interpolate position
+        const lat = this.fromStation.lat + (this.toStation.lat - this.fromStation.lat) * this.progress;
+        const lon = this.fromStation.lon + (this.toStation.lon - this.fromStation.lon) * this.progress;
+        
+        this.marker.setLatLng([lat, lon]);
+        return false;
+    }
+    
+    remove() {
+        if (this.invalid || !this.marker) return;
+        map.removeLayer(this.marker);
+    }
+}
+
+function startBikeTracking() {
+    trackingActive = true;
+    document.getElementById('toggleTracking').textContent = 'Stop Bike Tracking';
+    document.getElementById('toggleTracking').style.background = '#e74c3c';
+    
+    // Spawn new bikes periodically
+    trackingInterval = setInterval(() => {
+        // Randomly select two connected stations
+        if (edgesData.length > 0) {
+            const edge = edgesData[Math.floor(Math.random() * edgesData.length)];
+            const direction = Math.random() > 0.5;
+            const fromId = direction ? edge.from : edge.to;
+            const toId = direction ? edge.to : edge.from;
+            
+            if (stationMarkers[fromId] && stationMarkers[toId]) {
+                activeBikes.push(new MovingBike(fromId, toId));
+            }
+        }
+    }, 2000); // New bike every 2 seconds
+    
+    // Update bike positions
+    const updateInterval = setInterval(() => {
+        if (!trackingActive) {
+            clearInterval(updateInterval);
+            return;
+        }
+        
+        // Update all bikes
+        for (let i = activeBikes.length - 1; i >= 0; i--) {
+            const complete = activeBikes[i].update();
+            if (complete) {
+                activeBikes[i].remove();
+                activeBikes.splice(i, 1);
+            }
+        }
+    }, 50);
+}
+
+function stopBikeTracking() {
+    trackingActive = false;
+    document.getElementById('toggleTracking').textContent = 'Start Bike Tracking';
+    document.getElementById('toggleTracking').style.background = '#3498db';
+    
+    if (trackingInterval) {
+        clearInterval(trackingInterval);
+    }
+    
+    // Remove all active bikes
+    activeBikes.forEach(bike => bike.remove());
+    activeBikes.length = 0;
+}
+
+document.getElementById('toggleTracking').addEventListener('click', () => {
+    if (trackingActive) {
+        stopBikeTracking();
+    } else {
+        startBikeTracking();
+    }
+});
+
+// Station card click handlers
+document.querySelectorAll('.station-card').forEach(card => {
+    card.addEventListener('click', function() {
+        const stationId = parseInt(this.getAttribute('data-station-id'));
+        const markerData = stationMarkers[stationId];
+        if (markerData) {
+            map.setView([markerData.lat, markerData.lon], 15);
+            markerData.marker.openPopup();
+        }
+    });
+    
+    card.addEventListener('mouseenter', function() {
+        this.style.transform = 'scale(1.05)';
+    });
+    
+    card.addEventListener('mouseleave', function() {
+        this.style.transform = 'scale(1)';
+    });
+});
+</script>
+
+<style>
+@keyframes pulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.2);
+    }
+}
+
+.distance-label {
+    background: white;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #7f8c8d;
+    border: 1px solid #ddd;
+}
+</style>
+{% endblock %}

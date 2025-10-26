@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}{{ station.name }} - Bike Rental Service{% endblock %}
+
+{% block content %}
+<a href="/" style="display: inline-block; margin-bottom: 1rem;">&larr; Back to All Stations</a>
+
+<div class="card">
+    <h1>{{ station.name }}</h1>
+    <p style="color: #7f8c8d;">Capacity: {{ station.capacity }} bikes</p>
+</div>
+
+{% if not current_user.is_authenticated %}
+    <div class="card" style="background: #fff3cd;">
+        <p style="margin: 0;">Please <a href="/login">login</a> or <a href="/register">register</a> to rent a bike.</p>
+    </div>
+{% endif %}
+
+<div class="card">
+    <h2>Available Bikes</h2>
+    
+    {% if bikes %}
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem;">
+            {% for bike in bikes %}
+                <div style="padding: 1rem; border: 1px solid #ddd; border-radius: 4px; text-align: center;">
+                    <p style="font-size: 2rem; margin-bottom: 0.5rem;">
+                        {% if bike.type == 'electric' %}⚡{% else %}🚴{% endif %}
+                    </p>
+                    <p><strong>{{ bike.type|capitalize }} Bike</strong></p>
+                    <p style="color: #7f8c8d; font-size: 0.9rem;">ID: {{ bike.id }}</p>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p style="color: #e74c3c; margin-top: 1rem;">No bikes currently available at this station.</p>
+    {% endif %}
+</div>
+
+{% if current_user.is_authenticated and bikes %}
+<div class="card">
+    <h2>Rent a Bike</h2>
+    <form id="rentForm">
+        <div class="form-group">
+            <label for="bike_type">Bike Type:</label>
+            <select id="bike_type" name="bike_type" required onchange="updateEstimate()">
+                <option value="">-- Select bike type --</option>
+                {% if station.available_bikes_count('normal') > 0 %}
+                    <option value="normal">Normal Bike ($2/km)</option>
+                {% endif %}
+                {% if station.available_bikes_count('electric') > 0 %}
+                    <option value="electric">Electric Bike ($3.50/km)</option>
+                {% endif %}
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label for="end_station">Destination Station:</label>
+            <select id="end_station" name="end_station" required onchange="updateEstimate()">
+                <option value="">-- Select destination --</option>
+                {% for s in all_stations %}
+                    {% if s.id != station.id %}
+                        <option value="{{ s.id }}">{{ s.name }}</option>
+                    {% endif %}
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div id="estimateResult" style="display: none; padding: 1rem; background: #e8f5e9; border-radius: 4px; margin-bottom: 1rem;">
+            <h3 style="margin-top: 0;">Price Estimate</h3>
+            <div id="estimateDetails"></div>
+        </div>
+        
+        <button type="submit" class="btn btn-success" style="width: 100%;">Rent Bike</button>
+    </form>
+</div>
+
+<script>
+function updateEstimate() {
+    const bikeType = document.getElementById('bike_type').value;
+    const endStation = document.getElementById('end_station').value;
+    
+    if (!bikeType || !endStation) {
+        document.getElementById('estimateResult').style.display = 'none';
+        return;
+    }
+    
+    fetch(`/api/price-estimate?start_station_id={{ station.id }}&end_station_id=${endStation}&bike_type=${bikeType}`)
+        .then(response => response.json())
+        .then(data => {
+            const details = document.getElementById('estimateDetails');
+            const isPeak = data.pricing.is_peak_hour;
+            
+            details.innerHTML = `
+                <p><strong>Distance:</strong> ${data.route.distance_km} km</p>
+                <p><strong>Route:</strong> ${data.route.path.join(' → ')}</p>
+                <p><strong>Estimated Travel Time:</strong> ${data.route.travel_time_minutes} minutes</p>
+                <hr style="margin: 0.5rem 0;">
+                <p><strong>Base Price:</strong> $${data.pricing.base_price.toFixed(2)}</p>
+                <p><strong>Distance Cost:</strong> $${data.pricing.distance_cost.toFixed(2)}</p>
+                <p><strong>Time Period:</strong> ${isPeak ? 'Peak Hours (+25%)' : 'Off-Peak'}</p>
+                <hr style="margin: 0.5rem 0;">
+                <p style="font-size: 1.2rem;"><strong>Total Price: $${data.pricing.total_price.toFixed(2)}</strong></p>
+            `;
+            
+            document.getElementById('estimateResult').style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Error fetching estimate:', error);
+            alert('Could not calculate price estimate. Please try again.');
+        });
+}
+
+document.getElementById('rentForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const bikeType = document.getElementById('bike_type').value;
+    const endStation = document.getElementById('end_station').value;
+    
+    if (!bikeType || !endStation) {
+        alert('Please select both bike type and destination');
+        return;
+    }
+    
+    fetch('/api/rent', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            start_station_id: {{ station.id }},
+            end_station_id: parseInt(endStation),
+            bike_type: bikeType
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            window.location.href = '/payment/' + data.rental.id;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Payment - Bike Rental Service{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 2rem auto;">
+    <div class="card">
+        <h1 style="margin-bottom: 1.5rem; text-align: center;">Complete Your Payment</h1>
+        
+        <div style="background: #f8f9fa; padding: 1.5rem; border-radius: 8px; margin-bottom: 2rem;">
+            <h2 style="margin-top: 0;">Rental Summary</h2>
+            
+            <div style="margin: 1rem 0;">
+                <p style="display: flex; justify-content: space-between; margin: 0.5rem 0;">
+                    <span><strong>Bike Type:</strong></span>
+                    <span>{% if rental.bike.type == 'electric' %}⚡{% else %}🚴{% endif %} {{ rental.bike.type|capitalize }}</span>
+                </p>
+                <p style="display: flex; justify-content: space-between; margin: 0.5rem 0;">
+                    <span><strong>From:</strong></span>
+                    <span>{{ rental.start_station.name }}</span>
+                </p>
+                <p style="display: flex; justify-content: space-between; margin: 0.5rem 0;">
+                    <span><strong>To:</strong></span>
+                    <span>{{ rental.end_station.name if rental.end_station else 'Not set' }}</span>
+                </p>
+                <p style="display: flex; justify-content: space-between; margin: 0.5rem 0;">
+                    <span><strong>Distance:</strong></span>
+                    <span>{{ rental.distance_km }} km</span>
+                </p>
+            </div>
+            
+            <hr style="margin: 1rem 0; border: none; border-top: 2px solid #dee2e6;">
+            
+            <p style="display: flex; justify-content: space-between; font-size: 1.5rem; font-weight: bold; margin: 1rem 0 0 0;">
+                <span>Total Amount:</span>
+                <span style="color: #27ae60;">${{ rental.price }}</span>
+            </p>
+        </div>
+        
+        <div style="background: #e8f5e9; padding: 1.5rem; border-radius: 8px; margin-bottom: 2rem;">
+            <h3 style="margin-top: 0;">Demo Payment Gateway</h3>
+            <p style="margin-bottom: 1rem; color: #666;">
+                This is a demo payment portal. No actual payment will be processed.
+            </p>
+            
+            <div style="display: grid; gap: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Card Number</label>
+                    <input type="text" value="4242 4242 4242 4242" readonly style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 4px; background: #f8f9fa;">
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Expiry</label>
+                        <input type="text" value="12/25" readonly style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 4px; background: #f8f9fa;">
+                    </div>
+                    <div>
+                        <label style="display: block; margin-bottom: 0.5rem; font-weight: 500;">CVV</label>
+                        <input type="text" value="123" readonly style="width: 100%; padding: 0.6rem; border: 1px solid #ddd; border-radius: 4px; background: #f8f9fa;">
+                    </div>
+                </div>
+            </div>
+            
+            <button id="payButton" class="btn btn-success" style="width: 100%; font-size: 1.1rem; padding: 1rem;">
+                💳 Pay ${{ rental.price }} Now
+            </button>
+        </div>
+        
+        <p style="text-align: center; color: #7f8c8d;">
+            <a href="/rentals">Cancel and go back to rentals</a>
+        </p>
+    </div>
+</div>
+
+<div id="successModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: white; padding: 3rem; border-radius: 12px; max-width: 500px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.2);">
+        <div style="font-size: 4rem; margin-bottom: 1rem;">✅</div>
+        <h2 style="color: #27ae60; margin-bottom: 1rem;">Payment Successful!</h2>
+        <p style="font-size: 1.2rem; margin-bottom: 0.5rem;">Amount Paid: <strong>${{ rental.price }}</strong></p>
+        <p style="color: #7f8c8d; margin-bottom: 1rem;">Your rental is now active. Enjoy your ride!</p>
+        <p style="color: #7f8c8d; font-size: 0.9rem; margin-bottom: 2rem;">Redirecting to your rentals in <span id="countdown">3</span> seconds...</p>
+        <a href="/rentals" class="btn btn-success" style="font-size: 1.1rem;">View My Rentals Now</a>
+    </div>
+</div>
+
+<script>
+document.getElementById('payButton').addEventListener('click', function() {
+    const button = this;
+    button.disabled = true;
+    button.innerHTML = '⏳ Processing...';
+    
+    fetch('/payment/complete/{{ rental.id }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('successModal').style.display = 'flex';
+            
+            // Auto-redirect after 3 seconds
+            let countdown = 3;
+            const countdownEl = document.getElementById('countdown');
+            const interval = setInterval(() => {
+                countdown--;
+                if (countdownEl) countdownEl.textContent = countdown;
+                if (countdown <= 0) {
+                    clearInterval(interval);
+                    window.location.href = '/rentals';
+                }
+            }, 1000);
+        } else {
+            alert('Payment failed. Please try again.');
+            button.disabled = false;
+            button.innerHTML = '💳 Pay ${{ rental.price }} Now';
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An error occurred. Please try again.');
+        button.disabled = false;
+        button.innerHTML = '💳 Pay ${{ rental.price }} Now';
+    });
+});
+</script>
+{% endblock %}
